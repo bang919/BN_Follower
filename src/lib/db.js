@@ -7,22 +7,22 @@ const db = new Database(dbPath, { verbose: console.log });
 
 // Create tables if they don't exist
 const initDb = () => {
-    // Table: kol_monitor_list
-    db.exec(`
+  // Table: kol_monitor_list
+  db.exec(`
     CREATE TABLE IF NOT EXISTS kol_monitor_list (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kol_id TEXT UNIQUE NOT NULL,
       kol_name TEXT,
       kol_avatar TEXT,
-      portfolio_id TEXT,
+      margin_balance DECIMAL(20,8),
       is_active INTEGER DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
-    // Table: kol_orders_history
-    db.exec(`
+  // Table: kol_orders_history
+  db.exec(`
     CREATE TABLE IF NOT EXISTS kol_orders_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kol_id TEXT,
@@ -39,8 +39,8 @@ const initDb = () => {
     )
   `);
 
-    // Table: system_config
-    db.exec(`
+  // Table: system_config
+  db.exec(`
     CREATE TABLE IF NOT EXISTS system_config (
       key TEXT PRIMARY KEY,
       value TEXT,
@@ -48,7 +48,7 @@ const initDb = () => {
     )
   `);
 
-    console.log('Database initialized');
+  console.log('Database initialized');
 };
 
 initDb();

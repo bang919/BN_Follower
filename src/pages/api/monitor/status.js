@@ -8,11 +8,7 @@ export default function handler(req, res) {
         const { action } = req.body;
 
         if (action === 'start') {
-            // Ensure cookies are loaded
-            const storedCookies = db.prepare('SELECT value FROM system_config WHERE key = ?').get('cookies');
-            if (storedCookies) {
-                monitor.setCookies(storedCookies.value);
-            }
+
 
             monitor.startMonitoring();
             res.status(200).json({ message: 'Monitoring started', ...monitor.getStatus() });

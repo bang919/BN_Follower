@@ -2,53 +2,34 @@ const axios = require('axios');
 
 const BINANCE_BASE_URL = 'https://www.binance.com';
 const TRADE_HISTORY_API = 'https://www.binance.com/bapi/futures/v1/friendly/future/copy-trade/lead-portfolio/trade-history';
-
-// Helper to get headers with cookies
-const getHeaders = (cookies) => ({
-    'Cookie': cookies || '',
-});
+const PORTFOLIO_DETAIL_API = 'https://www.binance.com/bapi/futures/v1/friendly/future/copy-trade/lead-portfolio/detail';
 
 /**
- * Fetch KOL details from Binance.
- * Try multiple methods:
- * 1. Try the internal API endpoint
- * 2. Fall back to parsing the HTML page
+ * Fetch KOL details from Binance using the internal API.
  */
-async function getKolDetails(kolId, cookies) {
-    // Validate cookies
-    if (!cookies || cookies.trim() === '') {
-        throw new Error('Cookies are required to fetch KOL details from Binance. Please provide your Binance cookies.');
-    }
-
+async function getKolDetails(kolId) {
     try {
-        // Parse the HTML page
-        const url = `${BINANCE_BASE_URL}/zh-CN/copy-trading/lead-details/${kolId}`;
-        const response = await axios.get(url, {
-            headers: getHeaders(cookies)
+        const response = await axios.get(PORTFOLIO_DETAIL_API, {
+            params: { portfolioId: kolId }
         });
 
-        const html = response.data;
+        const data = response.data;
 
-        // Extract portfolioId from JSON string in HTML
-        const portfolioIdMatch = html.match(/"portfolioId":"([^"]+)"/);
-        if (!portfolioIdMatch) {
-            throw new Error('Could not find portfolioId. Please check:\n1. Cookies are valid and not expired\n2. KOL ID is correct');
+        if (data.code !== '000000' && data.code !== '0') {
+            throw new Error(`Binance API Error: ${data.message || data.code}`);
         }
 
-        // Extract name from <div class="t-headline5 truncate">NAME</div>
-        const headline5Match = html.match(/<div[^>]*class="[^"]*t-headline5[^"]*truncate[^"]*"[^>]*>([^<]+)<\/div>/);
-        const kolName = headline5Match ? headline5Match[1].trim() : 'Unknown';
+        const kolData = data.data;
 
-        // Extract avatar from img src in the specific div structure
-        // Pattern: <div class="bn-flex mobile:mb-[16px] justify-between"><img loading="lazy" src="URL"
-        const avatarMatch = html.match(/<div[^>]*class="[^"]*bn-flex[^"]*mobile:mb-\[16px\][^"]*justify-between[^"]*"[^>]*>[\s\S]*?<img[^>]*src="([^"]+)"/);
-        const avatar = avatarMatch ? avatarMatch[1] : '';
+        if (!kolData) {
+            throw new Error('No data returned from Binance API');
+        }
 
         return {
-            kolId: kolId,
-            portfolioId: portfolioIdMatch[1],
-            name: kolName,
-            avatar: avatar,
+            kolId: kolId, // The input ID is the portfolio ID
+            name: kolData.nickName || kolData.nickname || 'Unknown',
+            avatar: kolData.userPhotoUrl || kolData.avatarUrl,
+            marginBalance: kolData.marginBalance,
         };
 
     } catch (error) {
@@ -60,18 +41,16 @@ async function getKolDetails(kolId, cookies) {
 /**
  * Fetch order history for a portfolio.
  */
-async function getKolOrders(portfolioId, cookies) {
+async function getKolOrders(kolId) {
     try {
         const payload = {
-            portfolioId: portfolioId,
-            startTime: Date.now() - 30 * 1000,
+            portfolioId: kolId,
+            startTime: Date.now() - 24 * 60 * 60 * 1000, // Last 24 hours
             endTime: Date.now(),
-            pageSize: 10,
+            pageSize: 100,
         };
 
-        const response = await axios.post(TRADE_HISTORY_API, payload, {
-            headers: getHeaders(cookies)
-        });
+        const response = await axios.post(TRADE_HISTORY_API, payload);
 
         if (response.data.code !== '000000' && response.data.code !== '0') {
             console.warn('Binance API returned error:', response.data);
@@ -79,17 +58,25 @@ async function getKolOrders(portfolioId, cookies) {
 
         const orders = (response.data.data && response.data.data.list) || [];
 
-        return orders.map(order => ({
-            orderId: order.id || order.orderId,
-            symbol: order.symbol,
-            side: order.side,
-            positionSide: order.positionSide,
-            orderType: order.type,
-            price: order.price,
-            quantity: order.qty || order.quantity,
-            status: order.status,
-            time: order.time || order.transactTime,
-        }));
+        console.log('Raw orders from API:', JSON.stringify(orders.slice(0, 2), null, 2)); // Log first 2 orders
+
+        return orders.map(order => {
+            // Generate a unique ID since the API doesn't provide one
+            // Combine key fields to create a unique identifier
+            const uniqueId = `${order.symbol}_${order.side}_${order.positionSide}_${order.price}_${order.qty || order.quantity}_${order.time || order.transactTime}`;
+
+            return {
+                orderId: uniqueId,
+                symbol: order.symbol,
+                side: order.side,
+                positionSide: order.positionSide,
+                orderType: order.type,
+                price: order.price,
+                quantity: order.qty || order.quantity,
+                status: order.status,
+                time: order.time || order.transactTime,
+            };
+        });
 
     } catch (error) {
         console.error('Error fetching KOL orders:', error.message);
@@ -97,7 +84,46 @@ async function getKolOrders(portfolioId, cookies) {
     }
 }
 
+/**
+ * Fetch current positions for a portfolio.
+ */
+async function getKolPositions(kolId) {
+    try {
+        const POSITIONS_API = 'https://www.binance.com/bapi/futures/v1/friendly/future/copy-trade/lead-data/positions';
+        const response = await axios.get(POSITIONS_API, {
+            params: { portfolioId: kolId }
+        });
+
+        if (response.data.code !== '000000' && response.data.code !== '0') {
+            console.warn('Binance API returned error:', response.data);
+        }
+
+        // The API returns positions directly in response.data.data as an array
+        const positions = Array.isArray(response.data.data) ? response.data.data : [];
+
+        console.log('Total positions from API:', positions.length);
+
+        // Filter: only show positions with valid entry price (meaning there's an open position)
+        const filtered = positions.filter(pos => {
+            const entryPrice = parseFloat(pos.entryPrice);
+            const hasPosition = !isNaN(entryPrice) && entryPrice > 0;
+            if (hasPosition) {
+                console.log('Found position:', pos.symbol, pos.positionSide, 'entryPrice:', entryPrice);
+            }
+            return hasPosition;
+        });
+
+        console.log('Filtered positions:', filtered.length);
+        return filtered;
+
+    } catch (error) {
+        console.error('Error fetching KOL positions:', error.message);
+        return [];
+    }
+}
+
 module.exports = {
     getKolDetails,
     getKolOrders,
+    getKolPositions,
 };

@@ -5,20 +5,7 @@ let monitorInterval = null;
 let isRunning = false;
 const DEFAULT_INTERVAL = 30000; // 30 seconds
 
-// Global cookies storage (for simplicity, we might want to store this in DB or pass it around)
-// For now, we'll assume we get cookies from the first active KOL or a global config.
-// The requirements say "Frontend input cookies", so we should probably store cookies in the DB or a config table.
-// For this phase, I'll assume cookies are passed or stored in a simple way. 
-// Let's add a 'cookies' column to kol_monitor_list or just use a hardcoded one for now?
-// Actually, the requirements say "Input KOL ID... Auto get cookies or manual input".
-// We should probably store cookies with the KOL or globally.
-// Let's assume cookies are passed when starting the monitor or stored in a separate config.
-// For simplicity, I'll add a method to set cookies.
-let globalCookies = '';
 
-const setCookies = (cookies) => {
-    globalCookies = cookies;
-};
 
 const startMonitoring = (interval = DEFAULT_INTERVAL) => {
     if (isRunning) return;
@@ -63,13 +50,8 @@ const runMonitorCycle = async () => {
 
     for (const kol of kols) {
         try {
-            if (!kol.portfolio_id) {
-                console.warn(`KOL ${kol.kol_name} (${kol.kol_id}) has no portfolio_id, skipping.`);
-                continue;
-            }
-
             // Fetch orders
-            const orders = await binance.getKolOrders(kol.portfolio_id, globalCookies);
+            const orders = await binance.getKolOrders(kol.kol_id);
 
             // Process orders
             const insertStmt = db.prepare(`
@@ -114,5 +96,4 @@ module.exports = {
     startMonitoring,
     stopMonitoring,
     getStatus,
-    setCookies,
 };

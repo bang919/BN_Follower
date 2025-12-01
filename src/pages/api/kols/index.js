@@ -11,40 +11,28 @@ export default async function handler(req, res) {
             res.status(500).json({ error: error.message });
         }
     } else if (req.method === 'POST') {
-        const { kolId, cookies } = req.body;
+        const { kolId } = req.body;
 
         if (!kolId) {
             return res.status(400).json({ error: 'KOL ID is required' });
         }
 
         try {
-            // Update cookies if provided
-            if (cookies) {
-                db.prepare('INSERT OR REPLACE INTO system_config (key, value) VALUES (?, ?)').run('cookies', cookies);
-                monitor.setCookies(cookies);
-            } else {
-                // Try to get cookies from DB if not provided
-                const storedCookies = db.prepare('SELECT value FROM system_config WHERE key = ?').get('cookies');
-                if (storedCookies) {
-                    monitor.setCookies(storedCookies.value);
-                }
-            }
-
             // Fetch KOL details
-            // Use the cookies we have (either from request or global monitor state)
-            // Note: monitor.setCookies updates the global variable in monitor.js, but we might need to pass it explicitly here if monitor.js isn't sharing state perfectly in dev mode (hot reload issues).
-            // Ideally, we read from DB or passed cookies.
-            const currentCookies = cookies || (db.prepare('SELECT value FROM system_config WHERE key = ?').get('cookies')?.value);
-
-            const details = await binance.getKolDetails(kolId, currentCookies);
+            const details = await binance.getKolDetails(kolId);
 
             // Insert into DB
             const stmt = db.prepare(`
-        INSERT INTO kol_monitor_list (kol_id, kol_name, kol_avatar, portfolio_id)
+        INSERT INTO kol_monitor_list (kol_id, kol_name, kol_avatar, margin_balance)
         VALUES (?, ?, ?, ?)
       `);
 
-            const result = stmt.run(details.kolId, details.name, details.avatar, details.portfolioId);
+            const result = stmt.run(
+                details.kolId,
+                details.name,
+                details.avatar,
+                details.marginBalance
+            );
 
             // Return the complete KOL object with correct field names
             res.status(201).json({
@@ -52,7 +40,6 @@ export default async function handler(req, res) {
                 kol_id: details.kolId,
                 kol_name: details.name,
                 kol_avatar: details.avatar,
-                portfolio_id: details.portfolioId,
                 is_active: 1
             });
 

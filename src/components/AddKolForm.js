@@ -1,21 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import axios from 'axios';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function AddKolForm({ onAdd }) {
     const [kolId, setKolId] = useState('');
-    const [cookies, setCookies] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const { t } = useLanguage();
-
-    // Load saved cookies from localStorage on mount
-    useEffect(() => {
-        const savedCookies = localStorage.getItem('binance_cookies');
-        if (savedCookies) {
-            setCookies(savedCookies);
-        }
-    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -23,26 +14,15 @@ export default function AddKolForm({ onAdd }) {
         setError('');
 
         try {
-            const response = await axios.post('/api/kols', { kolId, cookies });
-
-            // Save cookies to localStorage for next time
-            if (cookies) {
-                localStorage.setItem('binance_cookies', cookies);
-            }
+            const response = await axios.post('/api/kols', { kolId });
 
             onAdd(response.data);
             setKolId('');
-            // Keep cookies for reuse
         } catch (err) {
             setError(err.response?.data?.error || 'Failed to add KOL');
         } finally {
             setLoading(false);
         }
-    };
-
-    const clearSavedCookies = () => {
-        localStorage.removeItem('binance_cookies');
-        setCookies('');
     };
 
     return (
@@ -59,39 +39,6 @@ export default function AddKolForm({ onAdd }) {
                         placeholder={t('kolIdPlaceholder')}
                         required
                     />
-                </div>
-
-                <div className="input-group">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <label className="input-label">{t('cookies')}</label>
-                        {cookies && (
-                            <button
-                                type="button"
-                                onClick={clearSavedCookies}
-                                style={{
-                                    fontSize: '0.75rem',
-                                    color: 'var(--text-secondary)',
-                                    background: 'none',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    textDecoration: 'underline'
-                                }}
-                            >
-                                清除已保存
-                            </button>
-                        )}
-                    </div>
-                    <textarea
-                        className="input-field"
-                        value={cookies}
-                        onChange={(e) => setCookies(e.target.value)}
-                        placeholder={t('cookiesPlaceholder')}
-                        rows={3}
-                        style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: '0.85rem' }}
-                    />
-                    <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        💡 Cookies 会自动保存到浏览器，下次无需重新输入
-                    </div>
                 </div>
 
                 {error && <div style={{ color: 'var(--danger-color)', marginBottom: '1rem' }}>{error}</div>}

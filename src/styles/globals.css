@@ -223,56 +223,81 @@ h3 {
 /* KOL Grid */
 .kol-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: 1fr;
   gap: 1.5rem;
 }
 
 .kol-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
+  padding: 0;
+  /* Remove padding from card to let content control it */
   overflow: hidden;
 }
 
-.kol-card::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
+.kol-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem;
   width: 100%;
-  height: 100%;
-  background: linear-gradient(45deg, transparent 0%, rgba(255, 255, 255, 0.03) 100%);
-  pointer-events: none;
 }
 
-.kol-info {
+.kol-header {
   display: flex;
   align-items: center;
   gap: 1rem;
+  flex: 1;
 }
 
 .kol-avatar {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background-color: #2b3139;
   object-fit: cover;
   border: 2px solid var(--card-border);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.kol-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .kol-name {
   font-weight: 600;
   font-size: 1.1rem;
   color: var(--text-primary);
-  margin-bottom: 0.25rem;
 }
 
 .kol-id {
   font-size: 0.8rem;
   color: var(--text-secondary);
   font-family: monospace;
+}
+
+.kol-balance {
+  font-size: 0.85rem;
+  color: var(--success-color);
+  font-weight: 500;
+  margin-top: 0.25rem;
+}
+
+.kol-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.btn-icon {
+  padding: 0.5rem;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
 }
 
 /* Animations */

@@ -4,7 +4,7 @@ import axios from 'axios';
 import KolList from '@/components/KolList';
 import AddKolForm from '@/components/AddKolForm';
 import MonitorControl from '@/components/MonitorControl';
-import CookieHelper from '@/components/CookieHelper';
+
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function Home() {
@@ -68,7 +68,7 @@ export default function Home() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
                     <div>
                         <AddKolForm onAdd={handleAddKol} />
-                        <CookieHelper />
+
                     </div>
 
                     <div>
